@@ -1,0 +1,12 @@
+# Frontend
+
+This directory contains the Next.js frontend for Smart Leads Dashboard.
+
+## Getting Started
+
+1. Install dependencies: `npm install`
+2. Set up `.env.local` with API URL
+3. Run dev server: `npm run dev`
+4. Open http://localhost:3000
+
+See [README.md](./README.md) for details.

@@ -89,6 +89,10 @@ export const getLeadById = asyncHandler(async (req: AuthenticatedRequest, res: R
 });
 
 export const updateLead = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
   const { name, email, status, source } = req.body as {
     name?: string;
     email?: string;
@@ -96,7 +100,18 @@ export const updateLead = asyncHandler(async (req: AuthenticatedRequest, res: Re
     source?: LeadSource;
   };
 
-  const lead = await Lead.findByIdAndUpdate(
+  const lead = await Lead.findById(req.params.id);
+
+  if (!lead) {
+    throw new ApiError(404, "Lead not found");
+  }
+
+  // Only allow owner (sales) or admin to update
+  if (req.user.role === "sales" && lead.createdBy.toString() !== req.user.userId) {
+    throw new ApiError(403, "Forbidden: You can only edit your own leads");
+  }
+
+  const updatedLead = await Lead.findByIdAndUpdate(
     req.params.id,
     {
       ...(name ? { name } : {}),
@@ -110,22 +125,29 @@ export const updateLead = asyncHandler(async (req: AuthenticatedRequest, res: Re
     }
   );
 
-  if (!lead) {
-    throw new ApiError(404, "Lead not found");
-  }
-
   res.status(200).json({
     success: true,
-    data: lead
+    data: updatedLead
   });
 });
 
 export const deleteLead = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const lead = await Lead.findByIdAndDelete(req.params.id);
+  if (!req.user) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const lead = await Lead.findById(req.params.id);
 
   if (!lead) {
     throw new ApiError(404, "Lead not found");
   }
+
+  // Only allow owner (sales) or admin to delete
+  if (req.user.role === "sales" && lead.createdBy.toString() !== req.user.userId) {
+    throw new ApiError(403, "Forbidden: You can only delete your own leads");
+  }
+
+  await Lead.findByIdAndDelete(req.params.id);
 
   res.status(200).json({
     success: true,

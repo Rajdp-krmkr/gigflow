@@ -68,8 +68,19 @@ exports.getLeadById = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     });
 });
 exports.updateLead = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
+    if (!req.user) {
+        throw new apiError_1.ApiError(401, "Unauthorized");
+    }
     const { name, email, status, source } = req.body;
-    const lead = await Lead_1.Lead.findByIdAndUpdate(req.params.id, {
+    const lead = await Lead_1.Lead.findById(req.params.id);
+    if (!lead) {
+        throw new apiError_1.ApiError(404, "Lead not found");
+    }
+    // Only allow owner (sales) or admin to update
+    if (req.user.role === "sales" && lead.createdBy.toString() !== req.user.userId) {
+        throw new apiError_1.ApiError(403, "Forbidden: You can only edit your own leads");
+    }
+    const updatedLead = await Lead_1.Lead.findByIdAndUpdate(req.params.id, {
         ...(name ? { name } : {}),
         ...(email ? { email } : {}),
         ...(status ? { status } : {}),
@@ -78,19 +89,24 @@ exports.updateLead = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
         new: true,
         runValidators: true
     });
-    if (!lead) {
-        throw new apiError_1.ApiError(404, "Lead not found");
-    }
     res.status(200).json({
         success: true,
-        data: lead
+        data: updatedLead
     });
 });
 exports.deleteLead = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
-    const lead = await Lead_1.Lead.findByIdAndDelete(req.params.id);
+    if (!req.user) {
+        throw new apiError_1.ApiError(401, "Unauthorized");
+    }
+    const lead = await Lead_1.Lead.findById(req.params.id);
     if (!lead) {
         throw new apiError_1.ApiError(404, "Lead not found");
     }
+    // Only allow owner (sales) or admin to delete
+    if (req.user.role === "sales" && lead.createdBy.toString() !== req.user.userId) {
+        throw new apiError_1.ApiError(403, "Forbidden: You can only delete your own leads");
+    }
+    await Lead_1.Lead.findByIdAndDelete(req.params.id);
     res.status(200).json({
         success: true,
         message: "Lead deleted successfully"

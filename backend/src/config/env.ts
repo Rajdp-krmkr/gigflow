@@ -4,9 +4,12 @@ dotenv.config();
 
 const requiredVars = ["MONGO_URI", "JWT_SECRET"] as const;
 
-for (const key of requiredVars) {
-  if (!process.env[key]) {
-    throw new Error(`Missing required environment variable: ${key}`);
+// In test environment allow those to be set later (tests will provide an in-memory URI)
+if (process.env.NODE_ENV !== 'test') {
+  for (const key of requiredVars) {
+    if (!process.env[key]) {
+      throw new Error(`Missing required environment variable: ${key}`);
+    }
   }
 }
 

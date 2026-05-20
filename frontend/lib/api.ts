@@ -57,4 +57,7 @@ export const leadsApi = {
     apiClient.patch<{ success: boolean; data: Lead }>(`/api/leads/${id}`, data),
   delete: (id: string) =>
     apiClient.delete<{ success: boolean; message: string }>(`/api/leads/${id}`)
+  ,
+  export: (params?: { status?: string; source?: string; search?: string; sort?: string }) =>
+    apiClient.get('/api/leads/export', { params, responseType: 'blob' as const })
 };

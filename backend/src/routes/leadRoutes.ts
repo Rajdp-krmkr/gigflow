@@ -3,6 +3,7 @@ import { body, param, query } from "express-validator";
 import {
   createLead,
   deleteLead,
+  exportLeads,
   getLeadById,
   getLeads,
   updateLead
@@ -37,6 +38,27 @@ router.get(
     validateRequest
   ],
   getLeads
+);
+
+// Export CSV of leads (uses same query params as listing)
+router.get(
+  "/export",
+  [
+    query("status")
+      .optional()
+      .isIn(["new", "contacted", "qualified", "lost"])
+      .withMessage("Invalid status filter"),
+    query("source")
+      .optional()
+      .isIn(["website", "instagram", "referral"])
+      .withMessage("Invalid source filter"),
+    query("sort")
+      .optional()
+      .isIn(["latest", "oldest"])
+      .withMessage("Sort must be latest or oldest"),
+    validateRequest
+  ],
+  exportLeads
 );
 
 router.get(

@@ -34,6 +34,10 @@ export const createLead = asyncHandler(async (req: AuthenticatedRequest, res: Re
 });
 
 export const getLeads = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
   const status = req.query.status as LeadStatus | undefined;
   const source = req.query.source as LeadSource | undefined;
   const search = req.query.search as string | undefined;
@@ -48,6 +52,11 @@ export const getLeads = asyncHandler(async (req: AuthenticatedRequest, res: Resp
 
   if (source) {
     filter.source = source;
+  }
+
+  // Sales users can only see their own leads.
+  if (req.user.role === "sales") {
+    filter.createdBy = req.user.userId;
   }
 
   if (search) {
@@ -75,11 +84,73 @@ export const getLeads = asyncHandler(async (req: AuthenticatedRequest, res: Resp
   });
 });
 
+export const exportLeads = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const status = req.query.status as LeadStatus | undefined;
+  const source = req.query.source as LeadSource | undefined;
+  const search = req.query.search as string | undefined;
+  const sort = (req.query.sort as "latest" | "oldest" | undefined) || "latest";
+
+  const filter: FilterQuery<ILead> = {};
+
+  if (status) filter.status = status;
+  if (source) filter.source = source;
+  if (req.user.role === "sales") {
+    filter.createdBy = req.user.userId;
+  }
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } }
+    ];
+  }
+
+  const leads = await Lead.find(filter).sort({ createdAt: sort === 'oldest' ? 1 : -1 });
+
+  // Build CSV
+  const headers = ["name", "email", "status", "source", "createdBy", "createdAt", "updatedAt"];
+  const escape = (v: any) => {
+    if (v === undefined || v === null) return '';
+    const s = String(v);
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  };
+
+  const rows = leads.map(l => [
+    escape(l.name),
+    escape(l.email),
+    escape(l.status),
+    escape(l.source),
+    escape(l.createdBy?.toString()),
+    escape(l.createdAt?.toISOString()),
+    escape(l.updatedAt?.toISOString())
+  ].join(','));
+
+  const csv = [headers.join(','), ...rows].join('\n');
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="leads.csv"');
+  res.status(200).send(csv);
+});
+
 export const getLeadById = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.user) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
   const lead = await Lead.findById(req.params.id);
 
   if (!lead) {
     throw new ApiError(404, "Lead not found");
+  }
+
+  if (req.user.role === "sales" && lead.createdBy.toString() !== req.user.userId) {
+    throw new ApiError(403, "Forbidden: You can only access your own leads");
   }
 
   res.status(200).json({

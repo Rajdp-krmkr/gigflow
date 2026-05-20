@@ -151,6 +151,26 @@ export default function DashboardPage() {
               <button className="btn-primary" onClick={() => setShowNewModal(true)}>
                 + New Lead
               </button>
+              <button className="btn-secondary" onClick={async () => {
+                try {
+                  const resp = await (await import('@/lib/api')).leadsApi.export({ status: statusFilter || undefined, source: sourceFilter || undefined, search: debouncedSearch || undefined, sort });
+                  const blob = resp.data as Blob;
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'leads.csv';
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : 'Failed to export CSV';
+                  try { const { useToast } = await import('@/components/ToastProvider'); } catch(e){}
+                  alert(msg);
+                }
+              }}>
+                Export CSV
+              </button>
             </div>
           </div>
         </div>

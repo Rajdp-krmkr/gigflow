@@ -36,4 +36,10 @@ const startServer = async (): Promise<void> => {
   await connectDatabase();
 };
 
-void startServer();
+// Export app and startServer for testing
+export { app, startServer };
+
+// Auto-start only when not testing
+if (env.nodeEnv !== 'test') {
+  void startServer();
+}

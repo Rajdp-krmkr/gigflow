@@ -9,7 +9,7 @@ import EditLeadModal from '@/components/EditLeadModal';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, isAuthenticated, loading: authLoading } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -17,23 +17,41 @@ export default function DashboardPage() {
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(0);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [sourceFilter, setSourceFilter] = useState<string>('');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const [sort, setSort] = useState<string>('latest');
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    // wait for auth initialization before redirecting
+    if (!authLoading && !isAuthenticated) {
       router.push('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, authLoading, router]);
+
+  // Debounce search input to avoid excessive API calls
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search), 500);
+    return () => clearTimeout(id);
+  }, [search]);
 
   useEffect(() => {
     loadLeads();
-  }, [page]);
+  }, [page, statusFilter, sourceFilter, debouncedSearch, sort]);
 
   const loadLeads = async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await leadsApi.getAll({ page });
+      const response = await leadsApi.getAll({
+        page,
+        status: statusFilter || undefined,
+        source: sourceFilter || undefined,
+        search: debouncedSearch || undefined,
+        sort: sort || undefined
+      });
       setLeads(response.data.data);
       setTotal(response.data.pagination.total);
       setPages(response.data.pagination.pages);
@@ -59,6 +77,7 @@ export default function DashboardPage() {
     }
   };
 
+  if (authLoading) return <div className="loading">Loading...</div>;
   if (!isAuthenticated) return null;
 
   return (
@@ -71,14 +90,69 @@ export default function DashboardPage() {
             Logout
           </button>
         </div>
+        {/* Filter chips */}
+        <div className="filter-chips">
+          {statusFilter && (
+            <button className="chip" onClick={() => { setStatusFilter(''); setPage(1); }}>
+              Status: {statusFilter} ×
+            </button>
+          )}
+          {sourceFilter && (
+            <button className="chip" onClick={() => { setSourceFilter(''); setPage(1); }}>
+              Source: {sourceFilter} ×
+            </button>
+          )}
+          {debouncedSearch && (
+            <button className="chip" onClick={() => { setSearch(''); setPage(1); }}>
+              Search: "{debouncedSearch}" ×
+            </button>
+          )}
+          {(statusFilter || sourceFilter || debouncedSearch || sort !== 'latest') && (
+            <button className="chip clear" onClick={() => { setStatusFilter(''); setSourceFilter(''); setSearch(''); setSort('latest'); setPage(1); }}>
+              Clear filters
+            </button>
+          )}
+        </div>
       </header>
 
       <main className="dashboard-main">
         <div className="controls">
           <h2>Your Leads</h2>
-          <button className="btn-primary" onClick={() => setShowNewModal(true)}>
-            + New Lead
-          </button>
+          <div className="controls-row">
+            <div className="filters">
+              <select value={statusFilter} onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}>
+                <option value="">All statuses</option>
+                <option value="new">New</option>
+                <option value="contacted">Contacted</option>
+                <option value="qualified">Qualified</option>
+                <option value="lost">Lost</option>
+              </select>
+
+              <select value={sourceFilter} onChange={(e) => { setPage(1); setSourceFilter(e.target.value); }}>
+                <option value="">All sources</option>
+                <option value="website">Website</option>
+                <option value="instagram">Instagram</option>
+                <option value="referral">Referral</option>
+              </select>
+
+              <select value={sort} onChange={(e) => { setPage(1); setSort(e.target.value); }}>
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+
+              <input
+                placeholder="Search name or email"
+                value={search}
+                onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+              />
+            </div>
+
+            <div className="actions">
+              <button className="btn-primary" onClick={() => setShowNewModal(true)}>
+                + New Lead
+              </button>
+            </div>
+          </div>
         </div>
 
         <NewLeadModal
@@ -169,6 +243,11 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+      <style jsx>{`
+        .filter-chips { display:flex; gap:8px; margin-top:8px }
+        .chip { background:#f1f3f5; border:1px solid #e6e6e6; padding:6px 10px; border-radius:16px; cursor:pointer }
+        .chip.clear { background:transparent; color:#333; border:1px dashed #ccc }
+      `}</style>
     </div>
   );
 }

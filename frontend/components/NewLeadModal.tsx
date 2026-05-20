@@ -2,19 +2,29 @@
 
 import React, { useState } from "react";
 import { leadsApi } from "@/lib/api";
+import { useToast } from './ToastProvider';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  onToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
-export default function NewLeadModal({ open, onClose, onCreated }: Props) {
+export default function NewLeadModal({ open, onClose, onCreated, onToast }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [source, setSource] = useState<"website" | "instagram" | "referral">("website");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const addToast = (() => {
+    try {
+      return useToast();
+    } catch (e) {
+      return null;
+    }
+  })();
 
   if (!open) return null;
 
@@ -26,12 +36,24 @@ export default function NewLeadModal({ open, onClose, onCreated }: Props) {
       return;
     }
 
+    // basic email regex
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      setError('Please enter a valid email');
+      return;
+    }
+
     try {
       setLoading(true);
       await leadsApi.create({ name: name.trim(), email: email.trim(), source });
       onCreated();
+      if (onToast) onToast('Lead created successfully', 'success');
+      if (addToast) addToast('Lead created successfully', 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create lead");
+      const msg = err instanceof Error ? err.message : "Failed to create lead";
+      setError(msg);
+      if (onToast) onToast(msg, 'error');
+      if (addToast) addToast(msg, 'error');
     } finally {
       setLoading(false);
     }

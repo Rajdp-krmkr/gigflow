@@ -2,21 +2,27 @@
 
 import React, { useEffect, useState } from "react";
 import { Lead, leadsApi } from "@/lib/api";
+import { useToast } from './ToastProvider';
 
 interface Props {
   open: boolean;
   lead: Lead | null;
   onClose: () => void;
   onUpdated: () => void;
+  onToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
-export default function EditLeadModal({ open, lead, onClose, onUpdated }: Props) {
+export default function EditLeadModal({ open, lead, onClose, onUpdated, onToast }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"new" | "contacted" | "qualified" | "lost">("new");
   const [source, setSource] = useState<"website" | "instagram" | "referral">("website");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const addToast = (() => {
+    try { return useToast(); } catch (e) { return null; }
+  })();
 
   useEffect(() => {
     if (lead) {
@@ -33,13 +39,29 @@ export default function EditLeadModal({ open, lead, onClose, onUpdated }: Props)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    // basic validation
+    if (!name.trim() || !email.trim()) {
+      setError('Name and email are required');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      setError('Please enter a valid email');
+      return;
+    }
 
     try {
       setLoading(true);
       await leadsApi.update(lead._id, { name: name.trim(), email: email.trim(), status, source });
       onUpdated();
+      if (onToast) onToast('Lead updated successfully', 'success');
+      if (addToast) addToast('Lead updated successfully', 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update lead");
+      const msg = err instanceof Error ? err.message : "Failed to update lead";
+      setError(msg);
+      if (onToast) onToast(msg, 'error');
+      if (addToast) addToast(msg, 'error');
     } finally {
       setLoading(false);
     }

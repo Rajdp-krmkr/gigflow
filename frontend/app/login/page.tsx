@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/useAuth';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const [email, setEmail] = useState('admin@gigflow.com');
   const [password, setPassword] = useState('admin123');
   const [loading, setLoading] = useState(false);
@@ -29,6 +29,13 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  // If already authenticated, redirect to dashboard
+  React.useEffect(() => {
+    if (!authLoading && isAuthenticated) {
+      router.push('/dashboard');
+    }
+  }, [isAuthenticated, authLoading, router]);
 
   return (
     <div className="login-container">
